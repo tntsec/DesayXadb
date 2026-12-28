@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  注意：这里刻意【不声明】 android:sharedUserId="android.uid.system"。
+  原因：Android 10（API 29）起，PackageManager 会拒绝任何「非预装（non-preload）应用」
+  加入 android.uid.system，安装时报：
+      INSTALL_PARSE_FAILED_BAD_SHARED_USER_ID
+      Non-preload app ... joining shared uid: android.uid.system
+  只有随系统镜像预置的 APK 才能共享 system uid。
+  若目标车机是 Android 9（API 28）及以下、且用 AOSP platform testkey 签名，
+  可改用 _系统签版（见 build_variants.sh）重新加回该属性。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.desay.xadb"
+    android:versionCode="36"
+    android:versionName="1.0">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".InstallService"
+            android:exported="false" />
+
+        <!--
+          把上传的 APK 交给系统安装器读取用的最小 Provider。
+          exported=false + grantUriPermissions=true：只有拿到 Intent 读授权的系统安装器能读。
+        -->
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="com.desay.xadb.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

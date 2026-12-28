@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>德赛西威无线ADB · 扫码安装</title>
+<style>
+  :root { --bg:#0e1216; --card:#1a2229; --line:#2e3a44; --accent:#3ddc84; --text:#f2f5f7; --muted:#8a96a3; --warn:#ef9a3f; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; padding:20px; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-text-size-adjust:100%; }
+  .card { max-width:520px; margin:0 auto; background:var(--card); border:1px solid var(--line);
+    border-radius:16px; padding:20px; }
+  h1 { font-size:19px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:10px; }
+  .tip { color:var(--warn); font-size:12.5px; line-height:1.6; margin:0 0 16px;
+    border-left:3px solid var(--warn); padding-left:10px; }
+  .drop { display:block; border:2px dashed var(--line); border-radius:14px; padding:28px 16px; text-align:center;
+    color:var(--muted); font-size:15px; transition:.15s; cursor:pointer; }
+  .drop.hot { border-color:var(--accent); color:var(--accent); }
+  .drop b { color:var(--text); display:block; margin-bottom:6px; font-size:16px; }
+  input[type=file] { display:none; }
+  button { width:100%; margin-top:16px; padding:15px; font-size:17px; font-weight:600; border:0;
+    border-radius:12px; background:var(--accent); color:#0b1a12; }
+  button:disabled { opacity:.5; }
+  .bar { height:8px; border-radius:4px; background:var(--line); overflow:hidden; margin-top:16px; display:none; }
+  .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .15s; }
+  .bar.busy i { animation:breathe 1s ease-in-out infinite; }
+  @keyframes breathe { 0%,100% { opacity:1 } 50% { opacity:.35 } }
+  #msg { margin-top:14px; font-size:14px; color:var(--muted); min-height:20px; word-break:break-all; white-space:pre-wrap; }
+  #msg.ok { color:var(--accent); }
+  #msg.err { color:#ef5350; }
+  .name { color:var(--text); font-size:14px; margin-top:12px; word-break:break-all; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>扫码安装 APK</h1>
+  <div class="sub">德赛西威无线ADB按钮加大版 · 上传端口 8080</div>
+  <div class="tip">请勿使用微信扫码，请用系统浏览器打开本页<br>
+    iPhone 请先把 APK 存到「文件」App，再点下方选择</div>
+
+  <!-- 用 label 直接绑定 input：iOS 上比 JS 调 .click() 稳，不会被拦 -->
+  <label class="drop" id="drop" for="file">
+    <b>点击选择 APK</b>
+    支持 .apk 与 .apk.1
+  </label>
+  <!-- 刻意不写 accept：iOS Safari 不认识 android 的 MIME 类型，
+       一旦限定 accept=".apk"，文件会在「文件」App 里变灰、根本选不中 -->
+  <input id="file" type="file">
+  <div class="name" id="name"></div>
+  <button id="go" disabled>上传并安装</button>
+  <div class="bar" id="bar"><i id="barIn"></i></div>
+  <div id="msg"></div>
+</div>
+
+<script>
+var fileInput = document.getElementById('file');
+var drop = document.getElementById('drop');
+var nameEl = document.getElementById('name');
+var go = document.getElementById('go');
+var msg = document.getElementById('msg');
+var bar = document.getElementById('bar');
+var barIn = document.getElementById('barIn');
+var pollTimer = null;
+var pickedFile = null;
+var watchdog = null;
+
+// 微信/QQ 收下来的 APK 常被改名成 xxx.apk.1，两种都要认
+var APK_NAME = /(\.apk|\.apk\.\d+|\.apk\d+)$/i;
+
+function setMsg(t, cls) { msg.className = cls || ''; msg.textContent = t; }
+
+function pick(f) {
+  if (!f) { return; }
+  if (!APK_NAME.test(f.name)) {
+    pickedFile = null;
+    go.disabled = true;
+    nameEl.textContent = '';
+    setMsg('请选择 .apk 或 .apk.1 文件', 'err');
+    return;
+  }
+  pickedFile = f;
+  nameEl.textContent = f.name + '  (' + (f.size / 1048576).toFixed(1) + ' MB)';
+  go.disabled = false;
+  setMsg('');
+}
+
+fileInput.addEventListener('change', function () { pick(fileInput.files && fileInput.files[0]); });
+['dragenter', 'dragover'].forEach(function (e) {
+  drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.add('hot'); });
+});
+['dragleave', 'drop'].forEach(function (e) {
+  drop.addEventListener(e, function (ev) { ev.preventDefault(); drop.classList.remove('hot'); });
+});
+drop.addEventListener('drop', function (ev) {
+  if (ev.dataTransfer && ev.dataTransfer.files.length) { pick(ev.dataTransfer.files[0]); }
+});
+
+var stageAt = 0;
+var baseline = null;   // 本次上传前 /result 的旧值，用来识别「还没轮到本次」的假结果
+
+// 服务端会依次写「正在接收文件…」→「正在传输 x / y MB」→「正在安装…」，最后写结果
+function isPending(t) {
+  return !t || t.indexOf('正在') === 0 || t === '服务已就绪，等待上传';
+}
+
+function elapsed() {
+  if (!stageAt) { stageAt = Date.now(); }
+  return Math.round((Date.now() - stageAt) / 1000);
+}
+
+function installing(text) {
+  var base = typeof text === 'string' && text ? text : '安装中，请等待…';
+  var sec = elapsed();
+  setMsg(sec >= 3 ? base + '（' + sec + ' 秒）' : base);
+  bar.classList.add('busy');
+}
+
+var waiting = false;
+/** 上传收尾后进入等待：切文案 + 开始轮询服务端状态（只启动一次）。 */
+function beginWait() {
+  installing();
+  if (!waiting) {
+    waiting = true;
+    pollTimer = setTimeout(pollResult, 800);
+  }
+}
+
+// 关键：不再「等 POST 响应」才更新界面。
+// iOS 上出现过响应回不来的情况，只要服务端还在跑，轮询 /result 就能拿到最终结果。
+function pollResult() {
+  clearTimeout(pollTimer);
+  fetch('/result', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    t = (t || '').trim();
+    if (isPending(t) || t === baseline) {
+      installing(t || null);
+      pollTimer = setTimeout(pollResult, 1500);
+      return;
+    }
+    clearTimeout(pollTimer);
+    bar.classList.remove('busy');
+    setMsg(t, t.indexOf('成功') >= 0 ? 'ok' : (t.indexOf('失败') >= 0 ? 'err' : ''));
+    clearTimeout(watchdog);
+  }).catch(function () {
+    pollTimer = setTimeout(pollResult, 2000);
+  });
+}
+
+go.addEventListener('click', function () {
+  var f = pickedFile || (fileInput.files && fileInput.files[0]);
+  if (!f) { return; }
+  go.disabled = true;
+  bar.style.display = 'block';
+  bar.classList.remove('busy');
+  barIn.style.width = '0';
+  stageAt = Date.now();
+  baseline = null;
+  waiting = false;
+  setMsg('正在上传…');
+
+  // 5 分钟后无论如何把按钮放开，避免响应彻底丢失时界面成死局
+  clearTimeout(watchdog);
+  watchdog = setTimeout(function () { go.disabled = false; }, 300000);
+
+  // 记下本次上传之前的旧结果，避免轮询把上一次的成功当成这一次的
+  fetch('/result', { cache: 'no-store' }).then(function (r) { return r.text(); })
+    .then(function (t) { baseline = (t || '').trim(); }).catch(function () {});
+
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', '/install');
+  xhr.timeout = 0;
+  xhr.upload.onprogress = function (e) {
+    if (!e.lengthComputable) { return; }
+    var pct = e.loaded / e.total * 100;
+    barIn.style.width = pct + '%';
+    if (pct >= 99.5) {
+      beginWait();
+    } else {
+      setMsg('正在上传 ' + Math.round(pct) + '%');
+    }
+  };
+  xhr.upload.onload = function () { beginWait(); };
+  xhr.onload = function () {
+    clearTimeout(pollTimer);
+    clearTimeout(watchdog);
+    bar.classList.remove('busy');
+    barIn.style.width = '100%';
+    go.disabled = false;
+    var t = (xhr.responseText || '').trim();
+    if (t) {
+      setMsg(t, t.indexOf('失败') >= 0 ? 'err' : 'ok');
+    } else {
+      pollResult();     // 响应为空就继续靠轮询拿结果
+    }
+  };
+  xhr.onerror = function () {
+    clearTimeout(watchdog);
+    bar.classList.remove('busy');
+    setMsg('上传失败，请确认手机与车机在同一网络', 'err');
+    go.disabled = false;
+  };
+  var fd = new FormData();
+  fd.append('file', f, f.name);
+  xhr.send(fd);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">德赛西威无线ADB</string>
+    <string name="subtitle">一键开启无线调试 · 扫码安装 APK</string>
+    <string name="developer">开发者 90apt</string>
+    <string name="app_subtitle">by情深 90apt优化版v1.0</string>
+
+    <string name="btn_home">桌面</string>
+    <string name="btn_exit">退出</string>
+    <string name="btn_all_apps">全部应用</string>
+    <string name="btn_multi_display">多屏检测</string>
+    <string name="btn_enable">开启无线 ADB</string>
+    <string name="btn_disable">关闭无线 ADB</string>
+
+    <string name="status_idle">未开启 · 点击上方按钮</string>
+    <string name="status_busy">正在开启无线 ADB…</string>
+    <string name="status_ok">已开启无线 ADB</string>
+    <string name="status_fail">开启失败，详见下方日志</string>
+    <string name="status_off">已关闭无线 ADB</string>
+
+    <string name="ip_wait">正在等待 IP 地址…</string>
+    <string name="qr_wait">开启成功后显示二维码</string>
+    <string name="qr_title">扫码安装 APK</string>
+    <string name="qr_hint">请勿使用微信扫码，请使用系统浏览器扫码</string>
+    <string name="net_hint">提示：请先打开车机 Wi-Fi 或热点，否则无法获取 IP</string>
+
+    <string name="perm_title">权限设置</string>
+    <string name="perm_intro">走本机 adbd 的 shell 身份执行，无需 root。</string>
+    <string name="perm_pkg_hint">点击选择应用</string>
+    <string name="perm_service_hint">仅监听通知栏和无障碍服务需要选择服务类</string>
+    <string name="perm_window">悬浮窗权限</string>
+    <string name="perm_usage">使用情况访问</string>
+    <string name="perm_storage">所有文件访问</string>
+    <string name="perm_fine">精确位置</string>
+    <string name="perm_coarse">粗略位置</string>
+    <string name="perm_notify">监听通知栏</string>
+    <string name="perm_notify_note">通知监听需按「包名/服务类」注册，目标应用必须已声明 NotificationListenerService。</string>
+    <string name="perm_access">无障碍服务</string>
+    <string name="perm_access_note">无障碍按「读列表 → 关闭 → 追加 → 再开」执行，不会覆盖车机上原有的服务。</string>
+    <string name="perm_apply">执行勾选项</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- iOS 观感：浅色、无 ActionBar、白底窗口 -->
+    <style name="AppTheme" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/muted</item>
+    </style>
+
+    <style name="Panel">
+        <item name="android:background">@drawable/panel_bg</item>
+        <item name="android:padding">16dp</item>
+    </style>
+
+    <style name="IosSwitch">
+        <item name="android:layout_width">52dp</item>
+        <item name="android:layout_height">32dp</item>
+    </style>
+</resources>
